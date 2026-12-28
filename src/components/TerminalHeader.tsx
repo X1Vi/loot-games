@@ -7,8 +7,9 @@ const TABS: { id: TabId; label: string; shortcut: string }[] = [
   { id: 'showcase', label: 'SHOWCASE', shortcut: 'F2' },
   { id: 'deals', label: 'DEALS', shortcut: 'F3' },
   { id: 'compare', label: 'COMPARE', shortcut: 'F4' },
-  { id: 'stats', label: 'STATS', shortcut: 'F5' },
-  { id: 'about', label: 'ABOUT', shortcut: 'F6' },
+  { id: 'recommend', label: 'RECS', shortcut: 'F5' },
+  { id: 'stats', label: 'STATS', shortcut: 'F6' },
+  { id: 'about', label: 'ABOUT', shortcut: 'F7' },
 ]
 
 interface TerminalHeaderProps {

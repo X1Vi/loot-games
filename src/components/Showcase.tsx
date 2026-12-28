@@ -1,10 +1,7 @@
 import { Fragment, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { useApi } from '../hooks/useApi'
+import { useFreeSources } from '../hooks/useFreeSources'
 import { useNewKeys } from '../hooks/useNewKeys'
-import { fetchGamerPowerGiveaways } from '../api/gamerpower'
-import { fetchEpicFreeGames } from '../api/epicgames'
-import { fetchSteamDBFeed, fetchITADFeed } from '../api/rssfeeds'
 import { buildCatalog } from '../lib/normalize'
 import { downloadIcs } from '../lib/ics'
 import { LIFE_SYS_URL } from '../lib/links'
@@ -203,10 +200,7 @@ function DevSpotlightCard() {
 }
 
 export function Showcase() {
-  const gp = useApi(fetchGamerPowerGiveaways, [], 'gamerpower')
-  const ep = useApi(fetchEpicFreeGames, [], 'epic')
-  const sd = useApi(fetchSteamDBFeed, [], 'steamdb')
-  const it = useApi(fetchITADFeed, [], 'itad')
+  const { gamerpower: gp, epic: ep, steamdb: sd, itad: it } = useFreeSources()
 
   const [sort, setSort] = useState<SortMode>('value')
   const [onlyNew, setOnlyNew] = useState(false)

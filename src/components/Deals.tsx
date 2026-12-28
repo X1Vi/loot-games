@@ -1,10 +1,7 @@
 import { useState, useMemo, Fragment } from 'react'
 import { useApi } from '../hooks/useApi'
-import {
-  cheapsharkDealUrl,
-  fetchCheapSharkDeals,
-  fetchCheapSharkStores,
-} from '../api/cheapshark'
+import { fetchStaticDeals, STATIC_DATA_TTL_MS } from '../api/staticData'
+import { cheapsharkDealUrl } from '../api/cheapshark'
 import type { CheapSharkDeal } from '../types'
 import { useLocalStorage } from '../hooks/useLocalStorage'
 import { useStoreHealth } from '../hooks/useStoreHealth'
@@ -150,39 +147,60 @@ export function Deals() {
   const [searchInput, setSearchInput] = useState('')
   const [page, setPage] = useLocalStorage<number>('loot-terminal-deals-page', 0)
 
-  const stores = useApi(fetchCheapSharkStores, [], 'cheapshark:stores', 24 * 60 * 60_000)
+  const snapshot = useApi(fetchStaticDeals, [], 'static:deals', STATIC_DATA_TTL_MS)
+  const storesData = snapshot.data?.stores
+  const allDeals = useMemo(() => snapshot.data?.deals ?? [], [snapshot.data])
 
   const storeList = useMemo(() => {
-    if (!stores.data) return []
-    return stores.data
+    if (!storesData) return []
+    return [...storesData]
       .filter((s) => s.isActive)
       .sort((a, b) => a.storeName.localeCompare(b.storeName))
-  }, [stores.data])
+  }, [storesData])
 
   const storeMap = useMemo(() => {
-    if (!stores.data) return {} as Record<string, string>
+    if (!storesData) return {} as Record<string, string>
     const map: Record<string, string> = {}
-    for (const s of stores.data) {
+    for (const s of storesData) {
       map[s.storeID] = s.storeName
     }
     return map
-  }, [stores.data])
+  }, [storesData])
 
-  const deals = useApi(
-    () =>
-      fetchCheapSharkDeals({
-        pageNumber: page,
-        pageSize: 30,
-        sortBy,
-        storeID: selectedStore || undefined,
-        title: searchTitle || undefined,
-        upperPrice: maxPrice ? Number(maxPrice) : undefined,
-        steamRating: minRating ? Number(minRating) : undefined,
-        onSale: 1,
-      }),
-    [sortBy, maxPrice, minRating, selectedStore, searchTitle, page],
-    'cheapshark:deals',
-  )
+  const filteredDeals = useMemo(() => {
+    const query = searchTitle.trim().toLowerCase()
+    const maxPriceNum = maxPrice === '' ? null : Number(maxPrice)
+    const minRatingNum = minRating === '' ? null : Number(minRating)
+    const list = allDeals.filter((deal) => {
+      if (selectedStore && deal.storeID !== selectedStore) return false
+      if (query && !deal.title.toLowerCase().includes(query)) return false
+      const price = Number(deal.salePrice)
+      if (maxPriceNum !== null && Number.isFinite(maxPriceNum) && price > maxPriceNum) return false
+      const rating = Number(deal.steamRatingPercent)
+      if (minRatingNum !== null && Number.isFinite(minRatingNum) && rating < minRatingNum) return false
+      return true
+    })
+
+    const sorters: Record<string, (a: CheapSharkDeal, b: CheapSharkDeal) => number> = {
+      'Deal Rating': (a, b) => Number(b.dealRating) - Number(a.dealRating) || a.title.localeCompare(b.title),
+      Title: (a, b) => a.title.localeCompare(b.title),
+      Savings: (a, b) => Number(b.savings) - Number(a.savings),
+      Price: (a, b) => Number(a.salePrice) - Number(b.salePrice),
+      Metacritic: (a, b) => Number(b.metacriticScore) - Number(a.metacriticScore),
+      Reviews: (a, b) => Number(b.steamRatingCount) - Number(a.steamRatingCount),
+      Release: (a, b) => Number(b.releaseDate) - Number(a.releaseDate),
+      Store: (a, b) =>
+        (storeMap[a.storeID] ?? '').localeCompare(storeMap[b.storeID] ?? ''),
+      recent: (a, b) => Number(b.lastChange) - Number(a.lastChange),
+    }
+    const sorter = sorters[sortBy] ?? sorters['Deal Rating']
+    return [...list].sort(sorter)
+  }, [allDeals, selectedStore, searchTitle, maxPrice, minRating, sortBy, storeMap])
+
+  const pageSize = 30
+  const totalPages = Math.max(1, Math.ceil(filteredDeals.length / pageSize))
+  const safePage = Math.min(page, totalPages - 1)
+  const pageDeals = filteredDeals.slice(safePage * pageSize, (safePage + 1) * pageSize)
 
   return (
     <div className="p-4">
@@ -336,23 +354,23 @@ export function Deals() {
         </button>
       </div>
 
-      {deals.loading ? (
+      {snapshot.loading ? (
         <Spinner />
-      ) : deals.error ? (
+      ) : snapshot.error ? (
         <div className="font-mono text-sm py-4" style={{ color: 'var(--accent-red)' }}>
-          ! ERR: {deals.error}
+          ! ERR: {snapshot.error}
         </div>
-      ) : !deals.data || deals.data.length === 0 ? (
+      ) : pageDeals.length === 0 ? (
         <div className="font-mono text-sm py-4" style={{ color: 'var(--fg-faint)' }}>
           No deals found matching filters
         </div>
       ) : (
         <>
           <div className="font-mono text-xs mb-2" style={{ color: 'var(--fg-faint)' }}>
-            {deals.data.length} deals loaded (page {page})
+            {filteredDeals.length} deals found · showing {pageDeals.length} (page {safePage})
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-2">
-            {deals.data.map((deal, i) => (
+            {pageDeals.map((deal, i) => (
               <Fragment key={deal.dealID}>
                 <DealCard
                   deal={deal}
@@ -372,8 +390,8 @@ export function Deals() {
           </div>
           <div className="flex items-center justify-center gap-3 mt-4 font-mono text-xs">
             <button
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              disabled={page === 0}
+              onClick={() => setPage(Math.max(0, safePage - 1))}
+              disabled={safePage === 0}
               className="px-3 py-1 border transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
               style={{
                 color: 'var(--fg-dim)',
@@ -381,7 +399,7 @@ export function Deals() {
                 backgroundColor: 'transparent',
               }}
               onMouseEnter={(e) => {
-                if (page > 0) {
+                if (safePage > 0) {
                   e.currentTarget.style.color = 'var(--fg-primary)'
                   e.currentTarget.style.borderColor = 'var(--border-bright)'
                 }
@@ -393,10 +411,11 @@ export function Deals() {
             >
               &lt; PREV
             </button>
-            <span style={{ color: 'var(--fg-faint)' }}>PAGE {page}</span>
+            <span style={{ color: 'var(--fg-faint)' }}>PAGE {safePage} / {totalPages - 1}</span>
             <button
-              onClick={() => setPage((p) => p + 1)}
-              className="px-3 py-1 border transition-colors cursor-pointer"
+              onClick={() => setPage(Math.min(totalPages - 1, safePage + 1))}
+              disabled={safePage >= totalPages - 1}
+              className="px-3 py-1 border transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
               style={{
                 color: 'var(--fg-dim)',
                 borderColor: 'var(--border-mid)',

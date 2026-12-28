@@ -24,10 +24,17 @@ export function About() {
   SteamDB         — Upcoming free Steam titles
   IsThereAnyDeal  — Free deals across storefronts
   CheapShark      — Game price comparison & deals
+  Steam Store     — Tags, genres & metadata for the game catalog
+
+[ DATA ]
+  Upstream APIs are scraped into static JSON under public/data/
+  by scripts/scrape.mjs (worker_threads) and refreshed by CI.
 
 [ FEATURES ]
   • Real-time free game monitoring
   • Price tracking with sorting & filtering
+  • Store price comparison
+  • Game recommendations from games you played or like
   • Multi-source aggregation
   • Terminal-themed responsive UI
   • Zero backend — 100% client-side
@@ -35,9 +42,13 @@ export function About() {
   • 5 terminal color themes (palette button)
 
 [ USAGE ]
-  [FREE]   — Browse all current free games (F1)
-  [DEALS]  — Search game deals with filters (F2)
-  [ABOUT]  — This information (F3)
+  [FREE]      — Browse all current free games (F1)
+  [SHOWCASE]  — Top free games grid (F2)
+  [DEALS]     — Search game deals with filters (F3)
+  [COMPARE]   — Compare store prices (F4)
+  [RECS]      — Recommendations from scraped catalog (F5)
+  [STATS]     — Overview and charts (F6)
+  [ABOUT]     — This information (F7)
   Click any game card to open its store page
   Click the palette button ▸ THEME to switch themes
 

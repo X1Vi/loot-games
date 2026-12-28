@@ -111,7 +111,67 @@ export interface ITADItem {
   publishedDate: string
 }
 
-export type TabId = 'free' | 'showcase' | 'deals' | 'compare' | 'stats' | 'about'
+export interface CatalogOffer {
+  kind: 'deal' | 'free'
+  dealID?: string
+  storeID?: string
+  storeName?: string
+  source?: string
+  price?: number
+  normalPrice?: number
+  savings?: number
+  url: string
+  endDate?: string | null
+  worth?: string | null
+}
+
+export interface CatalogGame {
+  id: string
+  appid: number | null
+  name: string
+  tags: string[]
+  genres: string[]
+  categories: string[]
+  developers: string[]
+  publishers: string[]
+  description: string
+  metacritic: number | null
+  steamRatingPercent: number | null
+  steamRatingCount: number | null
+  thumb: string | null
+  releaseDate: string | null
+  offers: CatalogOffer[]
+}
+
+export interface FreeGamesSnapshot {
+  scrapedAt: string
+  sources: {
+    gamerpower: FreeGame[]
+    epic: EpicGame[]
+    steamdb: SteamDBItem[]
+    itad: ITADItem[]
+  }
+}
+
+export interface DealsSnapshot {
+  scrapedAt: string
+  stores: Array<{ storeID: string; storeName: string; isActive: number }>
+  deals: CheapSharkDeal[]
+}
+
+export interface CompareSnapshot {
+  scrapedAt: string
+  stores: Array<{ storeID: string; storeName: string; isActive: number }>
+  games: Record<string, CheapSharkGameDetails>
+  search: CheapSharkSearchResultWithStore[]
+}
+
+export interface CatalogSnapshot {
+  scrapedAt: string
+  games: CatalogGame[]
+}
+
+export type TabId = 'free' | 'showcase' | 'deals' | 'compare' | 'recommend' | 'stats' | 'about'
 
 export type ThemeId = 'matrix' | 'amber' | 'cyber' | 'mono' | 'retro'
 

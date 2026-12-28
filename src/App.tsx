@@ -4,6 +4,7 @@ import { FreeGames } from './components/FreeGames'
 import { Showcase } from './components/Showcase'
 import { Deals } from './components/Deals'
 import { Compare } from './components/Compare'
+import { Recommend } from './components/Recommend'
 import { About } from './components/About'
 import { SocialLinks } from './components/SocialLinks'
 import { useLocalStorage } from './hooks/useLocalStorage'
@@ -35,6 +36,8 @@ function TabContent({ tab }: { tab: TabId }) {
       return <Deals />
     case 'compare':
       return <Compare />
+    case 'recommend':
+      return <Recommend />
     case 'stats':
       return <Stats />
     case 'about':
@@ -147,8 +150,9 @@ export default function App() {
       else if (e.key === 'F2') handleTabChange('showcase')
       else if (e.key === 'F3') handleTabChange('deals')
       else if (e.key === 'F4') handleTabChange('compare')
-      else if (e.key === 'F5') handleTabChange('stats')
-      else if (e.key === 'F6') handleTabChange('about')
+      else if (e.key === 'F5') handleTabChange('recommend')
+      else if (e.key === 'F6') handleTabChange('stats')
+      else if (e.key === 'F7') handleTabChange('about')
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)

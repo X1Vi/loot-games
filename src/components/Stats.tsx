@@ -1,9 +1,7 @@
 import { useMemo } from 'react'
 import { useApi } from '../hooks/useApi'
-import { fetchGamerPowerGiveaways } from '../api/gamerpower'
-import { fetchEpicFreeGames } from '../api/epicgames'
-import { fetchCheapSharkDeals } from '../api/cheapshark'
-import { fetchSteamDBFeed, fetchITADFeed } from '../api/rssfeeds'
+import { useFreeSources } from '../hooks/useFreeSources'
+import { fetchStaticDeals, STATIC_DATA_TTL_MS } from '../api/staticData'
 import { groupByFranchise } from '../lib/franchises'
 
 // ── Shared helpers ─────────────────────────────────────────
@@ -122,13 +120,11 @@ const SOURCE_COLORS: Record<string, string> = {
 // ── Stats component ──────────────────────────────────────
 
 export function Stats() {
-  const gp = useApi(fetchGamerPowerGiveaways, [], 'gamerpower')
-  const ep = useApi(fetchEpicFreeGames, [], 'epic')
-  const sd = useApi(fetchSteamDBFeed, [], 'steamdb')
-  const it = useApi(fetchITADFeed, [], 'itad')
-  const deals = useApi(() => fetchCheapSharkDeals({ onSale: 1, pageSize: 50 }), [], 'cheapshark:deals:stats')
+  const { gamerpower: gp, epic: ep, steamdb: sd, itad: it } = useFreeSources()
+  const dealsSnapshot = useApi(fetchStaticDeals, [], 'static:deals', STATIC_DATA_TTL_MS)
+  const dealsData = useMemo(() => dealsSnapshot.data?.deals ?? null, [dealsSnapshot.data])
 
-  const loading = gp.loading || ep.loading || sd.loading || it.loading || deals.loading
+  const loading = gp.loading || ep.loading || sd.loading || it.loading || dealsSnapshot.loading
 
   const sourceData = useMemo(() => {
     const items: { label: string; value: number; color: string }[] = []
@@ -136,9 +132,9 @@ export function Stats() {
     if (ep.data?.length) items.push({ label: 'Epic', value: ep.data.length, color: SOURCE_COLORS.epic })
     if (sd.data?.length) items.push({ label: 'SteamDB', value: sd.data.length, color: SOURCE_COLORS.steamdb })
     if (it.data?.length) items.push({ label: 'ITAD', value: it.data.length, color: SOURCE_COLORS.itad })
-    if (deals.data?.length) items.push({ label: 'CheapShark', value: deals.data.length, color: SOURCE_COLORS.cheapshark })
+    if (dealsData?.length) items.push({ label: 'CheapShark', value: dealsData.length, color: SOURCE_COLORS.cheapshark })
     return items
-  }, [gp.data, ep.data, sd.data, it.data, deals.data])
+  }, [gp.data, ep.data, sd.data, it.data, dealsData])
 
 
   const platformData = useMemo(() => {
@@ -187,8 +183,8 @@ export function Stats() {
 
   const priceBrackets = useMemo(() => {
     const brackets: Record<string, number> = { 'Free': 0, '$0–5': 0, '$5–10': 0, '$10–20': 0, '$20+': 0 }
-    if (deals.data) {
-      for (const d of deals.data) {
+    if (dealsData) {
+      for (const d of dealsData) {
         const p = Number(d.salePrice)
         if (p === 0) brackets['Free']++
         else if (p < 5) brackets['$0–5']++
@@ -198,7 +194,7 @@ export function Stats() {
       }
     }
     return Object.entries(brackets).map(([label, value]) => ({ label, value }))
-  }, [deals.data])
+  }, [dealsData])
 
   const maxPrice = Math.max(...priceBrackets.map((b) => b.value), 1)
 

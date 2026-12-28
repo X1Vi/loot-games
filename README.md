@@ -50,8 +50,10 @@
 - **🎮 Free Games Explorer** — Browse current free game giveaways across GamerPower, Epic Games Store, SteamDB, and IsThereAnyDeal
 - **💰 Deal Tracker** — Search and filter game deals via CheapShark with sortable columns and pagination
 - **📊 Store Compare** — Search any game and compare its price across every store that sells it, with a per-store price graph, savings vs. retail, and historic-low detection
+- **🎯 Recommendations** — Pick games you've played or liked and get matched recommendations from the scraped catalog by tags, genres, developers, and ratings
+- **🗂️ Scraped Static Data** — Upstream APIs are fetched in parallel (`worker_threads`) into versioned JSON under `public/data/`, so the frontend never depends on live APIs at runtime
 - **🖥️ Terminal UI** — Retro green-on-black terminal aesthetic with scanline overlay, monospace typography, and blinking cursor
-- **⌨️ Keyboard Navigation** — `F1`–`F6` to switch between tabs
+- **⌨️ Keyboard Navigation** — `F1`–`F7` to switch between tabs
 - **📦 Zero Dependencies on Backend** — Pure static site, hostable anywhere (GitHub Pages, Netlify, Vercel, any CDN)
 - **📱 Responsive** — Works on desktop, tablet, and mobile
 - **♿ Accessible** — Semantic HTML, keyboard navigable
@@ -64,6 +66,7 @@
 git clone https://github.com/X1Vi/loot-games.git
 cd loot-games
 npm install
+npm run scrape     # Refresh public/data/*.json from upstream APIs
 npm run dev        # Start dev server at http://localhost:5173
 ```
 
@@ -116,31 +119,56 @@ The `dist/` directory is a fully self-contained static site. Drop it on any web 
 
 ---
 
+## 🗂️ Static Data Pipeline
+
+`npm run scrape` runs `scripts/scrape.mjs`, which uses a `worker_threads` pool to fetch every source in parallel and writes:
+
+| File | Contents |
+|---|---|
+| `public/data/free-games.json` | GamerPower, Epic, SteamDB, ITAD snapshots |
+| `public/data/deals.json` | CheapShark stores + on-sale deals |
+| `public/data/compare.json` | Per-game store details + search index |
+| `public/data/catalog.json` | Parsed game catalog with tags/genres for recommendations |
+
+The frontend loads these files directly (`src/api/staticData.ts`). `.github/workflows/scrape.yml` refreshes them on a schedule and commits the diff.
+
+---
+
 ## 🏗️ Architecture
 
 ```
 loot-terminal/
 ├── .github/workflows/
-│   └── deploy.yml              # GitHub Pages auto-deploy
-├── public/                      # Static assets
+│   └── scrape.yml              # Scheduled data refresh (short workflow)
+├── scripts/
+│   ├── scrape.mjs              # Parallel scraper → public/data/*.json
+│   └── scrape-worker.mjs       # worker_threads fetch workers
+├── public/
+│   └── data/                   # Generated JSON snapshots
 ├── src/
-│   ├── api/                     # API client modules
-│   │   ├── gamerpower.ts        #   GamerPower giveaway API
-│   │   ├── epicgames.ts         #   Epic Games free games API
-│   │   ├── cheapshark.ts        #   CheapShark deals API + stores
-│   │   └── rssfeeds.ts          #   SteamDB + ITAD RSS → JSON
+│   ├── api/
+│   │   ├── staticData.ts       #   Static JSON loader used by the UI
+│   │   ├── gamerpower.ts       #   Live GamerPower client (reference)
+│   │   ├── epicgames.ts        #   Live Epic Games client (reference)
+│   │   ├── cheapshark.ts       #   Live CheapShark client (reference)
+│   │   └── rssfeeds.ts         #   Live RSS → JSON client (reference)
 │   ├── components/              # React components
 │   │   ├── TerminalHeader.tsx   #   Top nav bar with tabs
 │   │   ├── FreeGames.tsx        #   Free games dashboard
 │   │   ├── Deals.tsx            #   Deals browser with filters
 │   │   ├── Compare.tsx          #   Store-by-store price comparison
+│   │   ├── Recommend.tsx        #   Game recommendation engine UI
+│   │   ├── Stats.tsx            #   Overview charts
 │   │   ├── About.tsx            #   Info/about panel
 │   │   └── Output.tsx           #   Terminal output line
 │   ├── hooks/
 │   │   ├── useApi.ts            #   Generic async data fetcher
+│   │   ├── useFreeSources.ts    #   Static free-game snapshot hook
 │   │   └── useLocalStorage.ts   #   localStorage persistence
 │   ├── lib/
-│   │   └── compare.ts           #   Store price ranking + summary math
+│   │   ├── compare.ts           #   Store price ranking + summary math
+│   │   ├── recommend.ts         #   Feature extraction + similarity scoring
+│   │   └── normalize.ts         #   Free-game normalization & merge
 │   ├── types/
 │   │   └── index.ts             #   Shared TypeScript types
 │   ├── App.tsx                   #   Root application shell

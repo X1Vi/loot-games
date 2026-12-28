@@ -42,9 +42,27 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
+  const pathname = new URL(request.url).pathname
+
+  // Scraped data is refreshed by CI — prefer fresh JSON, fall back to cache offline.
+  if (pathname.startsWith('/data/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone()
+            caches.open(CACHE).then((cache) => cache.put(request, copy))
+          }
+          return response
+        })
+        .catch(async () => (await caches.match(request)) ?? new Response('Offline', { status: 503 })),
+    )
+    return
+  }
+
   // Vite assets have content-hashed filenames. Let the browser fetch them
   // directly so an old worker cannot serve or interfere with a new build.
-  if (new URL(request.url).pathname.startsWith('/assets/')) return
+  if (pathname.startsWith('/assets/')) return
 
   event.respondWith(
     caches.match(request).then(async (cached) => {

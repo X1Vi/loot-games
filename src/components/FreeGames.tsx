@@ -1,12 +1,9 @@
 import { useMemo, useEffect, useRef } from 'react'
 import type { CSSProperties } from 'react'
-import { useApi } from '../hooks/useApi'
+import { useFreeSources } from '../hooks/useFreeSources'
 import { useNewKeys } from '../hooks/useNewKeys'
 import { useNotifications } from '../hooks/useNotifications'
 import { useUrlParam } from '../hooks/useUrlParam'
-import { fetchGamerPowerGiveaways } from '../api/gamerpower'
-import { fetchEpicFreeGames } from '../api/epicgames'
-import { fetchSteamDBFeed, fetchITADFeed } from '../api/rssfeeds'
 import { buildCatalog } from '../lib/normalize'
 import { downloadIcs } from '../lib/ics'
 import type { MergedGame } from '../lib/normalize'
@@ -178,10 +175,7 @@ function ToolbarButton({ label, onClick, active, disabled, title }: {
 }
 
 export function FreeGames() {
-  const gp = useApi(fetchGamerPowerGiveaways, [], 'gamerpower')
-  const ep = useApi(fetchEpicFreeGames, [], 'epic')
-  const sd = useApi(fetchSteamDBFeed, [], 'steamdb')
-  const it = useApi(fetchITADFeed, [], 'itad')
+  const { snapshot, scrapedAt, gamerpower: gp, epic: ep, steamdb: sd, itad: it } = useFreeSources()
 
   const [query, setQuery] = useUrlParam('q', '')
   const [source, setSource] = useUrlParam('src', '')
@@ -204,7 +198,7 @@ export function FreeGames() {
   const rawCount = (gp.data?.length ?? 0) + (ep.data?.length ?? 0) +
     (sd.data?.length ?? 0) + (it.data?.length ?? 0)
   const hasData = catalog.merged.length > 0
-  const hasErrors = gp.error || ep.error || sd.error || it.error
+  const hasErrors = Boolean(snapshot.error)
 
   const newKeys = useNewKeys('loot-terminal-seen-free-v1', catalog.merged.map((g) => g.canonicalKey), !anyLoading)
   const { enabled: alertsEnabled, permission: alertsPermission, toggle: toggleAlerts, notify } = useNotifications()
@@ -251,9 +245,13 @@ export function FreeGames() {
 
   const activeSources = [gp.data, ep.data, sd.data, it.data].filter((d) => (d?.length ?? 0) > 0).length
 
-  const ages = [gp.updatedAt, ep.updatedAt, sd.updatedAt, it.updatedAt].filter((t): t is number => t !== null)
-  const updatedAt = ages.length > 0 ? Math.min(...ages) : null
-  const ageLabel = updatedAt ? `${Math.max(0, Math.round((Date.now() - updatedAt) / 60000))}m ago` : '—'
+  const scrapedMs = scrapedAt ? new Date(scrapedAt).getTime() : null
+  const ageMinutes = scrapedMs !== null && Number.isFinite(scrapedMs)
+    ? Math.max(0, Math.round((Date.now() - scrapedMs) / 60000))
+    : null
+  const ageLabel = ageMinutes !== null
+    ? ageMinutes >= 60 ? `${Math.floor(ageMinutes / 60)}h ago` : `${ageMinutes}m ago`
+    : '—'
 
   const alertsLabel =
     alertsPermission === 'unsupported' ? 'ALERTS N/A' : alertsEnabled ? 'ALERTS ON' : 'ALERTS OFF'
@@ -273,10 +271,7 @@ export function FreeGames() {
 
       {hasErrors && (
         <div className="mb-4 space-y-1">
-          {gp.error && <div className="font-mono text-xs" style={{ color: 'var(--accent-red)' }}>! gamerpower: {gp.error}</div>}
-          {ep.error && <div className="font-mono text-xs" style={{ color: 'var(--accent-red)' }}>! epic: {ep.error}</div>}
-          {sd.error && <div className="font-mono text-xs" style={{ color: 'var(--accent-red)' }}>! steamdb: {sd.error}</div>}
-          {it.error && <div className="font-mono text-xs" style={{ color: 'var(--accent-red)' }}>! itad: {it.error}</div>}
+          <div className="font-mono text-xs" style={{ color: 'var(--accent-red)' }}>! data: {snapshot.error}</div>
         </div>
       )}
 

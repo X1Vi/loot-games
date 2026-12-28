@@ -3,12 +3,8 @@ import type { CSSProperties } from 'react'
 import { useApi } from '../hooks/useApi'
 import { useStoreHealth } from '../hooks/useStoreHealth'
 import { useUrlParam } from '../hooks/useUrlParam'
-import {
-  cheapsharkDealUrl,
-  fetchCheapSharkGame,
-  fetchCheapSharkStores,
-  searchCheapSharkGamesWithStores,
-} from '../api/cheapshark'
+import { cheapsharkDealUrl } from '../api/cheapshark'
+import { fetchStaticCompare, STATIC_DATA_TTL_MS } from '../api/staticData'
 import { buildStoreComparison, formatPrice, summarizeComparison } from '../lib/compare'
 import type { StorePriceRow } from '../lib/compare'
 import { buildGameLink, pickGameMatch } from '../lib/deeplink'
@@ -231,15 +227,35 @@ export function Compare() {
   const [term, setTerm] = useState(gameID ? '' : linkedQuery)
 
   const storeHealthy = useStoreHealth()
-  const stores = useApi(fetchCheapSharkStores, [], 'cheapshark:stores', 24 * 60 * 60_000)
+  const compare = useApi(fetchStaticCompare, [], 'static:compare', STATIC_DATA_TTL_MS)
+  const storesData = compare.data?.stores
 
-  const search = useApi(
-    () =>
-      term.trim()
-        ? searchCheapSharkGamesWithStores(term.trim())
-        : Promise.resolve([] as CheapSharkSearchResultWithStore[]),
-    [term],
-    'cheapshark:game-search',
+  const searchData = useMemo(() => {
+    const query = term.trim().toLowerCase()
+    if (!query) return [] as CheapSharkSearchResultWithStore[]
+    const tokens = query.replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean)
+    const list = (compare.data?.search ?? []).filter((item) => {
+      const title = item.external.toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+      return tokens.every((token) => title.includes(token))
+    })
+    const rank = (title: string) => {
+      const normalized = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+      if (normalized === query) return 0
+      if (normalized.startsWith(query)) return 1
+      return 2
+    }
+    return [...list]
+      .sort((a, b) => rank(a.external) - rank(b.external) || a.external.localeCompare(b.external))
+      .slice(0, 24)
+  }, [compare.data, term])
+
+  const search = useMemo(
+    () => ({
+      loading: compare.loading && !compare.data,
+      error: compare.error,
+      data: searchData,
+    }),
+    [compare.loading, compare.data, compare.error, searchData],
   )
 
   useEffect(() => {
@@ -254,10 +270,18 @@ export function Compare() {
     setTerm('')
   }, [gameID, linkedQuery, search.data, setGameID, setLinkedQuery])
 
-  const details = useApi(
-    () => (gameID ? fetchCheapSharkGame(gameID) : Promise.resolve(null)),
-    [gameID],
-    'cheapshark:game',
+  const details = useMemo(() => {
+    const data = gameID ? compare.data?.games[gameID] ?? null : null
+    const loading = compare.loading && !compare.data
+    const error =
+      compare.error ??
+      (gameID && compare.data && !data ? 'Game not found in scraped catalog' : null)
+    return { data, loading, error }
+  }, [gameID, compare.data, compare.loading, compare.error])
+
+  const stores = useMemo(
+    () => ({ data: storesData ?? null }),
+    [storesData],
   )
 
   const storeMap = useMemo(() => {
