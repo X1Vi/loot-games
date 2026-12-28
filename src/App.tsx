@@ -8,6 +8,9 @@ import { Recommend } from './components/Recommend'
 import { About } from './components/About'
 import { SocialLinks } from './components/SocialLinks'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { useApi } from './hooks/useApi'
+import { fetchStaticMeta, STATIC_DATA_TTL_MS } from './api/staticData'
+import { formatAge, formatTimestamp } from './lib/time'
 import { tabForDeepLink } from './lib/deeplink'
 import type { TabId, ThemeId } from './types'
 
@@ -49,6 +52,8 @@ export default function App() {
   const [theme, setTheme] = useLocalStorage<ThemeId>('loot-terminal-theme', 'matrix')
   const [activeTab, setActiveTab] = useLocalStorage<TabId>('loot-terminal-active-tab', 'showcase')
   const [status, setStatus] = useState('READY')
+  const meta = useApi(fetchStaticMeta, [], 'static:meta', STATIC_DATA_TTL_MS)
+  const lastUpdated = meta.data?.scrapedAt ?? null
   const mainRef = useRef<HTMLElement>(null)
   const scrollPositionsRef = useRef(loadScrollPositions())
   const scrollSaveTimerRef = useRef<number>(undefined)
@@ -196,6 +201,16 @@ export default function App() {
           <span className="hidden md:inline" style={{ color: 'var(--fg-muted)' }}>
             STATUS: {status}
           </span>
+          {lastUpdated && (
+            <span
+              className="whitespace-nowrap"
+              style={{ color: 'var(--fg-faint)' }}
+              title={`Data scraped at ${new Date(lastUpdated).toLocaleString()}`}
+            >
+              UPDATED {formatAge(lastUpdated)}
+              <span className="hidden lg:inline"> · {formatTimestamp(lastUpdated)}</span>
+            </span>
+          )}
         </div>
 
         <a

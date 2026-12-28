@@ -3,6 +3,7 @@ import type {
   CompareSnapshot,
   DealsSnapshot,
   FreeGamesSnapshot,
+  MetaSnapshot,
 } from '../types'
 
 export const STATIC_DATA_TTL_MS = 12 * 60 * 60_000
@@ -34,4 +35,8 @@ export function fetchStaticCompare(): Promise<CompareSnapshot> {
 
 export function fetchStaticCatalog(): Promise<CatalogSnapshot> {
   return fetchJson<CatalogSnapshot>('catalog.json')
+}
+
+export function fetchStaticMeta(): Promise<MetaSnapshot> {
+  return fetchJson<MetaSnapshot>('meta.json')
 }

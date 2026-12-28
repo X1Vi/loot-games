@@ -806,12 +806,22 @@ async function main() {
       .sort((a, b) => a.name.localeCompare(b.name))
 
     const catalogData = { scrapedAt, games }
+    const metaData = {
+      scrapedAt,
+      counts: {
+        freeGames: gamerpower.length + epic.length + steamdb.length + itad.length,
+        deals: deals.length,
+        compare: Object.keys(compareGames).length,
+        catalog: games.length,
+      },
+    }
 
     await Promise.all([
       writeJson('free-games.json', freeGames),
       writeJson('deals.json', dealsData),
       writeJson('compare.json', compareData),
       writeJson('catalog.json', catalogData),
+      writeJson('meta.json', metaData),
     ])
 
     console.log(`[scrape] catalog: ${games.length} games (${enriched} enriched)`)

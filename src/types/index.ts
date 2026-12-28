@@ -171,6 +171,16 @@ export interface CatalogSnapshot {
   games: CatalogGame[]
 }
 
+export interface MetaSnapshot {
+  scrapedAt: string
+  counts?: {
+    freeGames?: number
+    deals?: number
+    compare?: number
+    catalog?: number
+  }
+}
+
 export type TabId = 'free' | 'showcase' | 'deals' | 'compare' | 'recommend' | 'stats' | 'about'
 
 export type ThemeId = 'matrix' | 'amber' | 'cyber' | 'mono' | 'retro'

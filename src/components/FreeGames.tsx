@@ -6,6 +6,7 @@ import { useNotifications } from '../hooks/useNotifications'
 import { useUrlParam } from '../hooks/useUrlParam'
 import { buildCatalog } from '../lib/normalize'
 import { downloadIcs } from '../lib/ics'
+import { formatAge } from '../lib/time'
 import type { MergedGame } from '../lib/normalize'
 import type { FreeGame, EpicGame, SteamDBItem, ITADItem } from '../types'
 
@@ -245,13 +246,7 @@ export function FreeGames() {
 
   const activeSources = [gp.data, ep.data, sd.data, it.data].filter((d) => (d?.length ?? 0) > 0).length
 
-  const scrapedMs = scrapedAt ? new Date(scrapedAt).getTime() : null
-  const ageMinutes = scrapedMs !== null && Number.isFinite(scrapedMs)
-    ? Math.max(0, Math.round((Date.now() - scrapedMs) / 60000))
-    : null
-  const ageLabel = ageMinutes !== null
-    ? ageMinutes >= 60 ? `${Math.floor(ageMinutes / 60)}h ago` : `${ageMinutes}m ago`
-    : '—'
+  const ageLabel = formatAge(scrapedAt)
 
   const alertsLabel =
     alertsPermission === 'unsupported' ? 'ALERTS N/A' : alertsEnabled ? 'ALERTS ON' : 'ALERTS OFF'
